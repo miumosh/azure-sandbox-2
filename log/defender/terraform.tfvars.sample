@@ -1,0 +1,6 @@
+# terraform.tfvars.sample -> terraform.tfvars にコピーして使用する (terraform.tfvars は .gitignore 済み)
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# location                        = "japaneast"
+# log_analytics_retention_in_days = 30
+# log_analytics_daily_quota_gb    = 1

@@ -1,0 +1,13 @@
+# terraform.tfvars.sample -> terraform.tfvars にコピーして使用する (terraform.tfvars は .gitignore 済み)
+subscription_id         = "00000000-0000-0000-0000-000000000000"
+allowed_ssh_source_cidr = "203.0.113.10/32" # curl -s -4 https://api.ipify.org
+
+# 最初は false で素の VM を作り、true にして後付け -> false に戻して戻しを確認する
+enable_entra_login = false
+
+# az ad user show --id <upn> --query id -o tsv
+admin_login_object_ids = [] # Member ユーザ (sudo 可)
+user_login_object_ids  = [] # B2B ゲスト (sudo 不可)
+
+# location = "japaneast"
+# vm_size  = "Standard_B2s"

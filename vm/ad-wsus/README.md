@@ -24,7 +24,7 @@ Windows Server は **OS 標準の WSUS 役割 (WID)** から、RHEL は **Yum �
              │   │ yum01 (RHEL 10.2, PAYG)  10.40.2.4   │──> Microsoft Update    │
              │   │  Squid :3128 (WSUS 専用、許可リスト) │──> RHUI (reposync)     │
              │   │  httpd :80  /mirror/<repoid>/        │    手動同期のみ        │
-             │   │   データディスク 256GB (Premium)     │                        │
+             │   │   データディスク 256GB               │                        │
              │   └───────────▲──────────────▲───────────┘                        │
              │      CONNECT  │              │ HTTP (dnf)                         │
              │  snet-servers 10.40.1.0/24  (NSG: Internet 拒否、KMS 1688 のみ許可)
@@ -47,13 +47,13 @@ Windows Server は **OS 標準の WSUS 役割 (WID)** から、RHEL は **Yum �
 | `dc01` | Windows Server 2025 / B2s | AD DS フォレストルート + DNS (フォワーダー 168.63.129.16)。WSUS クライアント GPO を配布 |
 | `wsus01` | Windows Server 2025 / B2ms | WSUS (WID)。上流は Microsoft Update、Squid 経由。コンテンツは データディスク `W:\WSUS` |
 | `win2201` | Windows Server 2022 / B2s | AD メンバ。GPO で WSUS を参照 |
-| `yum01` | RHEL 10.2 (PAYG) / E2bds_v5 | RHUI ミラー (reposync + httpd) と WSUS 用 Squid。全件取得の速度のため B1ms から変更 (下記) |
+| `yum01` | RHEL 10.2 (PAYG) / B1ms | RHUI ミラー (reposync + httpd) と WSUS 用 Squid。全件取得を急ぐときだけ E2bds_v5 + Premium SSD に一時変更 (`cost.md`) |
 | `rhel102` | RHEL 10.2 (PAYG) / B1ms | dnf の参照先を yum01 のミラーに切り替え |
 | `rhel88` | RHEL 8.8 (PAYG) / B1ms | **更新取得不可のため停止中** (下記「検証結果」) |
 
 ### Yum サーバ (yum01): RHUI ミラー
 
-- データディスク (LUN0, 256GB, Premium SSD) を `/var/www/html/mirror` にマウントし、httpd で `http://10.40.2.4/mirror/<repoid>/` として公開
+- データディスク (LUN0, 256GB, Standard SSD) を `/var/www/html/mirror` にマウントし、httpd で `http://10.40.2.4/mirror/<repoid>/` として公開
 - **現在の公開内容は手順書 `update-commands/yum.md` で取得・検証・公開したもの** (RHEL **10.2** 固定、旧版を含む全件。BaseOS 54GB / AppStream 64GB)
   - 手順書用の非公開作業領域 `/var/www/html/mirror/.work/{stage,old,failed}` (httpd で 403)。公開領域と同じファイルシステム上に置き、`mv` で入れ替える
   - 手順書とレビュー指摘への修正点・実機の実行結果は `update-commands/fix.md`。パッチ適用 (メンバ側) の手順書は `update-commands/rhel.md`
@@ -104,7 +104,7 @@ Windows Server は **OS 標準の WSUS 役割 (WID)** から、RHEL は **Yum �
 | WSUS 配信 | 必要と報告された Security 更新 5 件を承認 → WSUS がコンテンツ 13,236MB を取得 → win2201 に 2022 の累積更新 (KB5133464) と .NET 累積更新 (KB5139776) をインストール成功 |
 | 直接インターネット | dc01 / wsus01 / win2201 / rhel102 から遮断されていることを確認 |
 | RHUI ミラー (簡易同期) | 最新版のみで BaseOS 1.9GB (970 rpm) + AppStream 8.1GB (4,754 rpm)、初回同期 約 5 分 |
-| RHUI ミラー (手順書 `yum.md`) | RHEL 10.2 固定・全件で BaseOS 54GB (7,511 rpm) + AppStream 64GB (14,618 rpm)。全 RPM の署名 OK、公開切替・HTTP 確認まで完了。B1ms では約 22MB/s (ディスク帯域律速) だったため E2bds_v5 + Premium SSD + 並行取得で約 71MB/s、約 35 分 |
+| RHUI ミラー (手順書 `yum.md`) | RHEL 10.2 固定・全件で BaseOS 54GB (7,511 rpm) + AppStream 64GB (14,618 rpm)。全 RPM の署名 OK、公開切替・HTTP 確認まで完了。B1ms では約 22MB/s (ディスク帯域律速) だったため、取得中だけ E2bds_v5 + Premium SSD + 並行取得にして約 71MB/s、約 35 分。取得後に B1ms + Standard SSD へ戻した |
 | パッチ適用 (手順書 `rhel.md`) | rhel102 (作り直した 10.2) に `upgrade --security` で 40 件適用、10.3 のパッケージ混入 0 件、`systemctl reboot` 後に新カーネル (211.74.1.el10_2) で起動。詳細は `update-commands/fix.md` |
 | RHEL 10.2 (rhel102) | ミラーのみで `dnf check-update` 326 件。`dnf install httpd-tools` で依存を含めて yum01 の httpd から取得 (httpd access_log で確認) |
 | **RHEL 8.8 (rhel88)** | **更新を取得できない。** イメージは EUS (`/etc/dnf/vars/releasever = 8.8`、`rhui-azure-rhel8-eus`)。RHUI が EUS 8.8 のリポジトリ URL に **HTTP 404** を返し `dnf makecache` が失敗 (当時の Squid 経由構成で確認。Squid は `TCP_TUNNEL/200` で中継できており、プロキシ側の問題ではない)。8.8 EUS は 2025-05 に終了している。8.8 のまま残す方針のため **VM は割り当て解除 (停止) で保持**。更新を取るには非 EUS (8.10) リポジトリへの切り替えと、RHEL 8 用の Yum サーバ (ミラー) が必要 |
@@ -140,7 +140,7 @@ terraform init && terraform apply
 
 ## 注意点
 
-- japaneast の地域 vCPU クォータ (既定 10) に収めるため、RHEL メンバは 1 vCPU (B1ms) にしている。現在は Windows 3 台 × 2 + RHEL メンバ 2 台 × 1 (停止中の rhel88 も数える) + yum01 (E2bds_v5) 2 = **10 / 10 で余裕なし**。yum01 を B1ms に戻すと 9 になる
+- japaneast の地域 vCPU クォータ (既定 10) に収めるため、RHEL メンバは 1 vCPU (B1ms) にしている。Windows 3 台 × 2 + RHEL 3 台 × 1 = 9 / 10 (停止中の VM も数える)。yum01 を一時的に E2bds_v5 にすると 10 / 10 で余裕がなくなる
 - DC 昇格は AD DS 機能のインストール後に再起動が必要になることがある。`setup.sh dc` が再起動を挟んで自動で再試行する
 - WSUS は役割インストール直後から `ContentDir` に既定値が入る。postinstall 済みかは IIS の `WSUS Administration` サイトの有無で判定している
 - WSUS は Microsoft が非推奨 (新機能の追加なし) を発表済み。Windows Server 2025 には引き続き含まれている

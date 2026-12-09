@@ -97,7 +97,7 @@ variable "mirror_disk_gb" {
 variable "mirror_disk_type" {
   description = "ミラー用データディスクの種類 (StandardSSD_LRS / Premium_LRS)。変更には VM の割り当て解除が必要。B1ms では VM 側のディスク帯域が上限になるため Premium にしても速くならない"
   type        = string
-  default     = "Premium_LRS"
+  default     = "StandardSSD_LRS"
 }
 
 variable "vm_sizes" {
@@ -114,7 +114,7 @@ variable "vm_sizes" {
     wsus   = "Standard_B2ms" # WSUS (IIS + WID) はメモリ 8GB 推奨
     member = "Standard_B2s"
     rhel   = "Standard_B1ms" # vCPU クォータ (既定 10) に収めるため 1 vCPU
-    yum    = "Standard_E2bds_v5" # reposync の全件取得はディスク I/O と CPU 律速。B1ms (約 22MB/s) → E2bds_v5 + Premium (約 70MB/s)。Ebdsv5 は BS ファミリと別クォータ
+    yum    = "Standard_B1ms" # 手順書 (update-commands/yum.md) の全件取得を急ぐときだけ Standard_E2bds_v5 + mirror_disk_type=Premium_LRS (約 3 倍速、約 +36 円/h)
   }
 }
 

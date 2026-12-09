@@ -9,7 +9,7 @@
 | 工程 | 内容 | 項番 |
 |---|---|---|
 | 1 | 事前確認（計画・承認・共通事前作業・サーバ状態） | 1-1〜1-10 |
-| 2 | repo指定・RHUI確認・取得 | 2-1〜2-6 |
+| 2 | repo指定・RHUI確認・空き容量確認・取得 | 2-1〜2-6（2-4aを含む） |
 | 3 | 取得内容の検証（repoごとに 2-3〜3-10 を繰り返す） | 3-1〜3-10 |
 | 4 | 公開切替（LIVE→OLD退避、NEW→LIVE公開、HTTP確認） | 4-1〜4-9 |
 | 5 | 事後確認・利用再開 | 5-1〜5-3 |
@@ -189,6 +189,7 @@ sudo ls -ldZ /repo /repo/RHEL8 /repo/RHEL10
 
 - httpdが`active (running)`、自動起動が`enabled`で、対象領域が参照できること。
 - 取得先を含め必要な空き容量・inodeが確保されていること。
+- 【追加】取得先（STAGE）・旧世代退避先・隔離先が、OS領域（`/`、`/var`など）ではなく公開領域と同じデータ用ファイルシステム上にあること。repoごとの必要量は項番2-4aで確認する。
 - 設計容量だけで足りると判定しないこと。
 - 不足時に旧データ削除やディスク拡張を行わないこと。
 
@@ -235,13 +236,26 @@ sudo ls -ldZ /repo /repo/RHEL8 /repo/RHEL10
 
 ```bash
 REPO_ID='<実在する承認済みrepo ID>'
+#   例（Azure RHUI, RHEL10）: rhel-10-baseos-rhui-rpms / rhel-10-appstream-rhui-rpms
+#   例（Azure RHUI, RHEL8）  : rhel-8-for-x86_64-baseos-rhui-rpms / rhel-8-for-x86_64-appstream-rhui-rpms
+#                             （EUS系統は rhel-8-for-x86_64-baseos-eus-rhui-rpms 等）
+#   ※1回に1件だけ指定する。実在確認: dnf repolist --all | grep -E 'baseos|appstream'
 RELEASEVER='<取得対象のreleasever>'
+#   例: '10.2'（RHEL10.2固定）/ '8.8'（RHEL8.8固定。EUS系統repoが必要）
+#   ※'10' や '8' のようにメジャー版だけを指定すると「最新マイナー版」が返り、
+#     次のマイナー版（例: 10.3）のパッケージが混在する。現行マイナー版を維持する場合は必ずマイナー版まで指定する。
 STAGE='<準備済みの非公開取得先親絶対パス>'
+#   例: /var/www/html/mirror/.work/stage   （公開領域と同一FS・httpdで非公開・OS領域外）
 LIVE='<既存公開repo絶対パス>'
+#   例: /var/www/html/mirror/rhel-10-baseos-rhui-rpms   （末尾はREPO_IDと同名）
 OLD='<非公開の旧世代退避先絶対パス>'
+#   例: /var/www/html/mirror/.work/old/rhel-10-baseos-rhui-rpms-20261209   （未存在のパス。日付等で一意にする）
 FAILED='<非公開の失敗データ隔離先絶対パス>'
+#   例: /var/www/html/mirror/.work/failed/rhel-10-baseos-rhui-rpms-20261209   （未存在のパス）
 LOGFILE='<未使用の取得ログ絶対パス>'
+#   例: /var/log/reposync-rhel-10-baseos-rhui-rpms-20261209.log   （未存在のパス）
 NEW="$STAGE/$REPO_ID"
+#   ↑ reposync は --download-path 配下に repo ID 名のディレクトリを作るため、NEW は自動的に決まる（変更しない）
 printf "repo=%s release=%s\nnew=%s\nlive=%s\nold=%s\nfailed=%s\n" "$REPO_ID" "$RELEASEVER" "$NEW" "$LIVE" "$OLD" "$FAILED"
 ```
 
@@ -274,6 +288,38 @@ printf "dnf_exit=%s\n" "$?"
 - 鍵の新規取込み・認証変更・別リポジトリへの代替は行わないこと。
 - repoinfo成功をRPM取得完了とは扱わないこと。
 
+### 2-4a 取得前の空き容量確認【追加】
+
+**作業内容**
+
+項番2-5は`--newest-only`を付けないため、対象repoに収録された**旧版を含む全RPM**を取得する。取得量を見積もり、取得先と`/var`の空き容量と照合する。
+
+```bash
+need=$(sudo dnf -q --releasever="$RELEASEVER" --repoid="$REPO_ID" repoquery --qf '%{size}\n' | awk '{s+=$1} END{printf "%.0f", s*1.1}')
+avail=$(df -B1 --output=avail -- "$STAGE" | tail -n 1)
+var_avail=$(df -B1 --output=avail -- /var | tail -n 1)
+printf "stage_fs=%s need=%dGiB avail=%dGiB var_avail=%dGiB\n" "$(findmnt -n -o TARGET -T "$STAGE")" $((need>>30)) $((avail>>30)) $((var_avail>>30))
+if [ "$need" -lt "$avail" ]; then echo "CAPACITY=OK"; else echo "CAPACITY=NG"; fi
+```
+
+- `need`は対象repoの全RPMのダウンロードサイズ合計に10%を足した値。項番2-4の`Repo-size`もほぼ同じ値になる。
+- 同じ取得先へ複数のrepoを続けて取得する場合は、既に取得したrepoの容量が差し引かれた状態で、repoごとに本項番を実施する。
+
+**確認内容**
+
+- `stage_fs`がOS領域（`/`、`/var`など）ではなく、取得専用のデータ領域であること。
+- `CAPACITY=OK`であること。
+- `var_avail`に、dnfのメタデータキャッシュ（`/var/cache/dnf`）とログを書ける余裕（目安2GiB以上）があること。
+- `CAPACITY=NG`の場合、またはOS領域が取得先の場合は、項番2-5を実行せず依頼元へ連絡すること。旧データの削除や`--newest-only`の追加をその場で行わないこと（対処は「想定対処」を参照）。
+
+**想定対処（取得前にNGと判明した場合）**
+
+| 対処 | 内容 | 注意 |
+|---|---|---|
+| 取得領域の拡張 | データディスクを拡張し、`xfs_growfs`で広げてから再実施 | 承認・変更作業が必要 |
+| 取得対象の分割 | repoごとに取得、検証、公開を完了させ、退避済みの旧世代を承認に基づき整理してから次のrepoへ進む | 切替の組（BaseOS/AppStream）を分けて公開しない |
+| 最新版のみ取得 | `--newest-only`の採用 | 上流メタデータには旧版も載るため、`--download-metadata`と組み合わせると、ミラーにないRPMをクライアントが参照する不整合が起きる。メタデータを作り直す方式を含め、別途の検証と承認が必要 |
+
 ### 2-5 パッケージ・メタデータ取得
 
 **作業内容**
@@ -287,6 +333,16 @@ printf "dnf_exit=%s tee_exit=%s\n" "${rc[0]}" "${rc[1]}"
 ```
 
 実行開始・終了時刻、容量推移と作業期限を記録する。リポジトリの選別はrepo IDで行い、`--security`、`--newest-only`、`--delete`、`--arch`、`--source`は追加しない。
+
+**【追加】取得中の容量監視**
+
+取得中は別の端末で項番2-3の変数を設定し直してから以下を実行し、容量推移を記録する。
+
+```bash
+watch -n 60 "df -h -- '$STAGE' /var; du -sh -- '$NEW'"
+```
+
+取得先の空き容量が10%を下回った場合や、`/var`の空き容量が1GiBを下回った場合は、取得端末で`Ctrl+C`を押して取得を中止する。取得途中のNEWは非公開のまま保持し、本項番は異常として依頼元へ連絡する。
 
 **確認内容**
 

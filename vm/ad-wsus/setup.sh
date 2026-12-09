@@ -50,6 +50,7 @@ WSUS_URL="http://wsus01.${DOMAIN}:8530"
 MIRROR_URL="http://${YUM_IP}/mirror"
 # ミラーするリポジトリ (yum01 と同じメジャーバージョン = RHEL 10)
 MIRROR_REPOS="${MIRROR_REPOS:-rhel-10-baseos-rhui-rpms,rhel-10-appstream-rhui-rpms}"
+MIRROR_RELEASEVER="${MIRROR_RELEASEVER:-10.2}"   # メジャー版だけ (10) だと最新マイナー版が混ざる
 mapfile -t RHEL_HOSTS < <(out '.rhel_members.value[]')
 WIN_MEMBERS=(wsus01 win2201)
 WIN_ALL=(dc01 wsus01 win2201)
@@ -100,8 +101,8 @@ step_proxy() {
 }
 
 step_mirror() {
-  log "yum01: mirror ($MIRROR_REPOS) -> $MIRROR_URL"
-  expect '^READY' yum01 yum-mirror.sh "$MIRROR_REPOS"
+  log "yum01: mirror ($MIRROR_REPOS, releasever=$MIRROR_RELEASEVER) -> $MIRROR_URL"
+  expect '^READY' yum01 yum-mirror.sh "$MIRROR_REPOS" "$MIRROR_RELEASEVER"
   step_mirrorwait
 }
 

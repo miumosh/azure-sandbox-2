@@ -89,9 +89,15 @@ variable "yum_sku" {
 }
 
 variable "mirror_disk_gb" {
-  description = "Yum サーバのミラー用データディスク (GB)。RHEL 10 BaseOS + AppStream の最新版のみで 20GB 前後"
+  description = "Yum サーバのミラー用データディスク (GB)。最新版のみなら 20GB 前後、手順書 (update-commands/yum.md) の全件取得は RELEASEVER=10.2 で BaseOS 53GB + AppStream 63GB + 公開中の世代が必要"
   type        = number
-  default     = 128
+  default     = 256
+}
+
+variable "mirror_disk_type" {
+  description = "ミラー用データディスクの種類 (StandardSSD_LRS / Premium_LRS)。変更には VM の割り当て解除が必要。B1ms では VM 側のディスク帯域が上限になるため Premium にしても速くならない"
+  type        = string
+  default     = "Premium_LRS"
 }
 
 variable "vm_sizes" {
@@ -108,7 +114,7 @@ variable "vm_sizes" {
     wsus   = "Standard_B2ms" # WSUS (IIS + WID) はメモリ 8GB 推奨
     member = "Standard_B2s"
     rhel   = "Standard_B1ms" # vCPU クォータ (既定 10) に収めるため 1 vCPU
-    yum    = "Standard_B1ms"
+    yum    = "Standard_E2bds_v5" # reposync の全件取得はディスク I/O と CPU 律速。B1ms (約 22MB/s) → E2bds_v5 + Premium (約 70MB/s)。Ebdsv5 は BS ファミリと別クォータ
   }
 }
 

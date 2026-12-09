@@ -24,7 +24,7 @@ Windows Server は **OS 標準の WSUS 役割 (WID)** から、RHEL は **Yum �
              │   │ yum01 (RHEL 10.2, PAYG)  10.40.2.4   │──> Microsoft Update    │
              │   │  Squid :3128 (WSUS 専用、許可リスト) │──> RHUI (reposync)     │
              │   │  httpd :80  /mirror/<repoid>/        │    手動同期のみ        │
-             │   │   データディスク 128GB               │                        │
+             │   │   データディスク 256GB (Premium)     │                        │
              │   └───────────▲──────────────▲───────────┘                        │
              │      CONNECT  │              │ HTTP (dnf)                         │
              │  snet-servers 10.40.1.0/24  (NSG: Internet 拒否、KMS 1688 のみ許可)
@@ -47,16 +47,22 @@ Windows Server は **OS 標準の WSUS 役割 (WID)** から、RHEL は **Yum �
 | `dc01` | Windows Server 2025 / B2s | AD DS フォレストルート + DNS (フォワーダー 168.63.129.16)。WSUS クライアント GPO を配布 |
 | `wsus01` | Windows Server 2025 / B2ms | WSUS (WID)。上流は Microsoft Update、Squid 経由。コンテンツは データディスク `W:\WSUS` |
 | `win2201` | Windows Server 2022 / B2s | AD メンバ。GPO で WSUS を参照 |
-| `yum01` | RHEL 10.2 (PAYG) / B1ms | RHUI ミラー (reposync + httpd) と WSUS 用 Squid |
+| `yum01` | RHEL 10.2 (PAYG) / E2bds_v5 | RHUI ミラー (reposync + httpd) と WSUS 用 Squid。全件取得の速度のため B1ms から変更 (下記) |
 | `rhel102` | RHEL 10.2 (PAYG) / B1ms | dnf の参照先を yum01 のミラーに切り替え |
 | `rhel88` | RHEL 8.8 (PAYG) / B1ms | **更新取得不可のため停止中** (下記「検証結果」) |
 
 ### Yum サーバ (yum01): RHUI ミラー
 
-- データディスク (LUN0, 128GB) を `/var/www/html/mirror` にマウントし、httpd で `http://10.40.2.4/mirror/<repoid>/` として公開
-- 同期: `dnf reposync --newest-only --download-metadata --delete` (各パッケージの最新版のみ + 上流のメタデータそのまま)
-  - 対象: `rhel-10-baseos-rhui-rpms` / `rhel-10-appstream-rhui-rpms` (`MIRROR_REPOS` で変更可)
-  - **定期同期 (timer / cron) は設定しない**。`./setup.sh mirrorsync` で手動実行。裏で `systemd-run --unit=mirror-sync` として動く
+- データディスク (LUN0, 256GB, Premium SSD) を `/var/www/html/mirror` にマウントし、httpd で `http://10.40.2.4/mirror/<repoid>/` として公開
+- **現在の公開内容は手順書 `update-commands/yum.md` で取得・検証・公開したもの** (RHEL **10.2** 固定、旧版を含む全件。BaseOS 54GB / AppStream 64GB)
+  - 手順書用の非公開作業領域 `/var/www/html/mirror/.work/{stage,old,failed}` (httpd で 403)。公開領域と同じファイルシステム上に置き、`mv` で入れ替える
+  - 手順書とレビュー指摘への修正点・実機の実行結果は `update-commands/fix.md`。パッチ適用 (メンバ側) の手順書は `update-commands/rhel.md`
+- 簡易同期 (`./setup.sh mirror` / `mirrorsync`): `dnf reposync --releasever=10.2 --newest-only --download-metadata --delete` (各パッケージの最新版のみ)
+  - 対象: `rhel-10-baseos-rhui-rpms` / `rhel-10-appstream-rhui-rpms` (`MIRROR_REPOS` で変更可)、releasever は `MIRROR_RELEASEVER` (既定 `10.2`)
+  - **releasever はマイナー版まで指定する**。`10` だと RHUI は最新マイナー版 (検証時 10.3) を返し、10.2 のメンバに 10.3 のパッケージが混ざる
+  - 手順書で公開した後 (`.work/old` に世代がある) は、旧版を消さないよう簡易同期を拒否する (`MIRROR_SYNC_FORCE=1` で強行)
+  - `--newest-only` でも上流のメタデータには旧版が載るため、メタデータ上の件数・サイズとミラーの実体が一致しない (ダウングレード等で 404 になる)
+  - **定期同期 (timer / cron) は設定しない**。裏で `systemd-run --unit=mirror-sync` として動く
 - yum01 自身の PAYG の RHUI 証明書で取得する。**RHUI の証明書とリポジトリはメジャーバージョンごと** なので、
   yum01 はミラー対象と同じ RHEL 10 にしている。RHEL 8 / 9 もミラーする場合はメジャーバージョンごとに Yum サーバを分ける
 - メンバ側 (`scripts/rhel-client.sh`): イメージ既定の `rh-cloud*.repo` を `enabled=0` にし、
@@ -97,7 +103,9 @@ Windows Server は **OS 標準の WSUS 役割 (WID)** から、RHEL は **Yum �
 | WSUS 同期 | Squid 経由で Microsoft Update と同期成功 (更新 168 件)。dc01 / wsus01 / win2201 がクライアント登録 |
 | WSUS 配信 | 必要と報告された Security 更新 5 件を承認 → WSUS がコンテンツ 13,236MB を取得 → win2201 に 2022 の累積更新 (KB5133464) と .NET 累積更新 (KB5139776) をインストール成功 |
 | 直接インターネット | dc01 / wsus01 / win2201 / rhel102 から遮断されていることを確認 |
-| RHUI ミラー | BaseOS 1.9GB (970 rpm) + AppStream 8.1GB (4,754 rpm)、初回同期 約 5 分 |
+| RHUI ミラー (簡易同期) | 最新版のみで BaseOS 1.9GB (970 rpm) + AppStream 8.1GB (4,754 rpm)、初回同期 約 5 分 |
+| RHUI ミラー (手順書 `yum.md`) | RHEL 10.2 固定・全件で BaseOS 54GB (7,511 rpm) + AppStream 64GB (14,618 rpm)。全 RPM の署名 OK、公開切替・HTTP 確認まで完了。B1ms では約 22MB/s (ディスク帯域律速) だったため E2bds_v5 + Premium SSD + 並行取得で約 71MB/s、約 35 分 |
+| パッチ適用 (手順書 `rhel.md`) | rhel102 (作り直した 10.2) に `upgrade --security` で 40 件適用、10.3 のパッケージ混入 0 件、`systemctl reboot` 後に新カーネル (211.74.1.el10_2) で起動。詳細は `update-commands/fix.md` |
 | RHEL 10.2 (rhel102) | ミラーのみで `dnf check-update` 326 件。`dnf install httpd-tools` で依存を含めて yum01 の httpd から取得 (httpd access_log で確認) |
 | **RHEL 8.8 (rhel88)** | **更新を取得できない。** イメージは EUS (`/etc/dnf/vars/releasever = 8.8`、`rhui-azure-rhel8-eus`)。RHUI が EUS 8.8 のリポジトリ URL に **HTTP 404** を返し `dnf makecache` が失敗 (当時の Squid 経由構成で確認。Squid は `TCP_TUNNEL/200` で中継できており、プロキシ側の問題ではない)。8.8 EUS は 2025-05 に終了している。8.8 のまま残す方針のため **VM は割り当て解除 (停止) で保持**。更新を取るには非 EUS (8.10) リポジトリへの切り替えと、RHEL 8 用の Yum サーバ (ミラー) が必要 |
 
@@ -118,6 +126,7 @@ terraform init && terraform apply
 | `main.tf` | RG / VNet / サブネット / NSG / Bastion (任意) |
 | `vms.tf` | Windows 3 台 + RHEL (メンバ + yum01)、各 VM の Public IP、WSUS / ミラー用データディスク、管理者パスワード生成 |
 | `cost.md` | 概算コスト (1 時間 / 1 日 / 1 か月) |
+| `update-commands/yum.md` / `rhel.md` / `fix.md` | Yum 取得 (ミラー公開) 手順書 / RHEL パッチ適用手順書 / 元手順からの修正点と実機結果 |
 | `variables.tf` / `outputs.tf` / `providers.tf` | 変数・出力・プロバイダ |
 | `setup.sh` | Run Command で OS 構成を流し込むオーケストレーション |
 | `scripts/yum-proxy.sh` | Squid (WSUS 専用、許可リスト、キャッシュなし) |
@@ -130,7 +139,7 @@ terraform init && terraform apply
 
 ## 注意点
 
-- japaneast の vCPU クォータ (既定 10) に収めるため、RHEL 系 3 台は 1 vCPU (B1ms) にしている (Windows 3 台 × 2 + RHEL 3 台 × 1 = 9)
+- japaneast の地域 vCPU クォータ (既定 10) に収めるため、RHEL メンバは 1 vCPU (B1ms) にしている。現在は Windows 3 台 × 2 + RHEL メンバ 2 台 × 1 (停止中の rhel88 も数える) + yum01 (E2bds_v5) 2 = **10 / 10 で余裕なし**。yum01 を B1ms に戻すと 9 になる
 - DC 昇格は AD DS 機能のインストール後に再起動が必要になることがある。`setup.sh dc` が再起動を挟んで自動で再試行する
 - WSUS は役割インストール直後から `ContentDir` に既定値が入る。postinstall 済みかは IIS の `WSUS Administration` サイトの有無で判定している
 - WSUS は Microsoft が非推奨 (新機能の追加なし) を発表済み。Windows Server 2025 には引き続き含まれている

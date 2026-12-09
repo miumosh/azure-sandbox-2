@@ -7,9 +7,12 @@
 #   - 同期は Run Command の時間制限 (90 分) を避けるため systemd-run で裏で回す
 #     状況は scripts/mirror-status.sh で見る。定期実行 (timer) は設定しない
 # 引数: $1=ミラーするリポジトリ ID (カンマ区切り)
+#       $2=releasever (既定 10.2)。'10' のようにメジャー版だけだと RHUI は最新マイナー版
+#          (例: 10.3) を返すため、メンバのマイナー版を固定するならマイナー版まで指定する
 # ============================================================================
 set -euo pipefail
 REPOS="${1:?repo ids required}"
+RELEASEVER="${2:-10.2}"
 MIRROR=/var/www/html/mirror
 
 timedatectl set-timezone Asia/Tokyo
@@ -44,7 +47,12 @@ cat >/etc/httpd/conf.d/mirror.conf <<'EOF'
     Options +Indexes +FollowSymLinks
     Require ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.1
 </Directory>
+# 手順書 (update-commands/yum.md) 用の非公開作業領域。公開領域と同じファイルシステム上に置き mv で入れ替える
+<Directory "/var/www/html/mirror/.work">
+    Require all denied
+</Directory>
 EOF
+mkdir -p "$MIRROR/.work/stage" "$MIRROR/.work/old" "$MIRROR/.work/failed"
 restorecon -R "$MIRROR"
 systemctl enable -q --now httpd
 systemctl reload httpd
@@ -55,16 +63,25 @@ fi
 
 # --- 同期スクリプト -----------------------------------------------------------
 echo "$REPOS" | tr ',' '\n' >/etc/mirror-repos.conf
+echo "$RELEASEVER" >/etc/mirror-releasever
 cat >/usr/local/sbin/mirror-sync.sh <<'EOF'
 #!/bin/bash
 # managed by ad-wsus/scripts/yum-mirror.sh : RHUI -> /var/www/html/mirror/<repoid>
 set -uo pipefail
 MIRROR=/var/www/html/mirror
+RELEASEVER=$(cat /etc/mirror-releasever 2>/dev/null || echo 10.2)
+# 手順書 (update-commands/yum.md) で全件取得・公開した後に --newest-only --delete で同期すると旧版を消してしまう。
+# 手順書で公開した形跡 (.work/old に退避済みの世代) があれば止める。承知のうえで実行する場合は MIRROR_SYNC_FORCE=1
+if [ -n "$(ls -A "$MIRROR/.work/old" 2>/dev/null)" ] && [ "${MIRROR_SYNC_FORCE:-0}" != 1 ]; then
+  echo "=== $(date '+%F %T') refused: mirror is managed by update-commands/yum.md (.work/old has generations). set MIRROR_SYNC_FORCE=1 to override"
+  echo "=== $(date '+%F %T') finished rc=2"
+  exit 2
+fi
 rc=0
 while read -r repo; do
   [ -n "$repo" ] || continue
-  echo "=== $(date '+%F %T') sync $repo"
-  dnf -y reposync --repoid="$repo" -p "$MIRROR" --newest-only --download-metadata \
+  echo "=== $(date '+%F %T') sync $repo (releasever=$RELEASEVER)"
+  dnf -y reposync --releasever="$RELEASEVER" --repoid="$repo" -p "$MIRROR" --newest-only --download-metadata \
       --delete --remote-time || rc=1
 done </etc/mirror-repos.conf
 restorecon -R "$MIRROR"
@@ -83,6 +100,6 @@ else
   echo "mirror-sync started"
 fi
 
-echo "repos: $(paste -sd' ' /etc/mirror-repos.conf)"
+echo "repos: $(paste -sd' ' /etc/mirror-repos.conf) releasever: $RELEASEVER"
 df -h "$MIRROR" | tail -n1
 echo READY

@@ -13,7 +13,7 @@
 | 2-9〜2-11 | 更新候補確認 → 事前ダウンロード → 適用 |
 | 2-12〜2-13 | 作業区分による分岐（例外適用時は releasever 固定値更新） |
 | 2-14〜2-15 | 適用結果確認・再起動要否判定 |
-| 2-16〜2-17 | 再起動ありの場合：VM停止・起動、再起動後確認 |
+| 2-16〜2-17 | 再起動ありの場合：OS再起動（systemctl reboot）、再起動後確認 |
 | 2-18 | 再起動なしの場合：サービス確認 |
 | 2-19 | 共通事後作業・OS接続終了 |
 | 3-1〜3-4 | 事後作業（正常性確認・VM状態・報告・構成情報連携） |
@@ -178,7 +178,7 @@ declare -a TXN=([0]="upgrade")
 以下コマンドを1行で投入する。
 
 ```bash
-sudo dnf --releasever="${REL:?}" --disablerepo='*' --enablerepo="${REPOS:?}" repoinfo
+sudo dnf --releasever="${REL:?}" --disablerepo='*' --enablerepo="${REPOS:?}" --refresh repoinfo
 ```
 
 **確認内容**
@@ -187,6 +187,7 @@ sudo dnf --releasever="${REL:?}" --disablerepo='*' --enablerepo="${REPOS:?}" rep
 
 - 「Repo-id」に指定したローカルrepoのみが表示され、「Repo-status」が「enabled」であること。
 - 「Repo-baseurl」が目標OS版（標準：8.8／10.2、例外：変更先マイナー版）のローカルrepoパスを指していること。
+- 「Repo-revision」が、yumリポジトリサーバで今回公開した世代（Yum取得手順の項番3-3で記録した `<revision>`）と一致すること。一致しない場合は、旧世代のメタデータのキャッシュを参照しているため、依頼元担当者へ確認する。
 
 ```text
 Updating Subscription Management repositories.
@@ -376,7 +377,7 @@ sudo cat /etc/dnf/vars/releasever 2>/dev/null || echo "releasever_file: not_set"
 
 ```bash
 # ①
-sudo dnf history list | head -n 5
+sudo dnf -q history list | head -n 5
 # ②
 sudo dnf history info <ID>
 # ③
@@ -392,6 +393,7 @@ sudo dnf check
 ①〜⑤までのコマンドが正常に実行され、出力結果より以下内容が確認できたこと。
 
 - dnf history info `<ID>` の Return-Code が Success であり、変更RPMが計画どおりであること。
+- history list の Altered 欄に `EE`（スクリプトレットのエラー/警告出力あり）が付いた場合は、項番2-11の出力から該当メッセージを確認して記録すること（例：Azure の LVM 構成では kernel 導入時に `grub2-probe: error: ... disk 'lvmid/...' not found.` が出るが、`grubby --default-kernel` が新カーネルを指していれば起動に影響しない）。
 - 【標準適用時】OS版が現行マイナー版（8.8 または 10.2）のまま維持されていること。
 - 【例外適用時】OS版が承認済み変更先マイナー版（例：8.10 または 10.3）へ更新されていること。
 - `sudo dnf check` がエラー出力なし（無出力）で正常終了すること（.rpmnew/.rpmsave 発生時は無断上書きせず記録・報告すること）。
@@ -449,18 +451,33 @@ Reboot should not be necessary.
 EXIT_CODE=0
 ```
 
-### 2-16 VM停止・起動【サーバの再起動を実施する場合】
+### 2-16 OS再起動【サーバの再起動を実施する場合】
 
 **作業内容**
 
-1. 共通の事前・事後作業手順（Linux項番10-1〜14-1）を実施し、ログを保存してOS接続を終了する。
-2. 別シート「VM停止・起動」（モード：停止・起動、戻り先：本項番2-16）を実施し、クラウドコンソールから対象VMを停止・起動する。
-3. VM起動後、共通の事前・事後作業手順（Linux項番1-1〜8-1）を再実施し、新規ログ取得を開始して対象RHELへSSH再接続する。
+コンソールからのVM停止・起動ではなく、OSの`systemctl reboot`で再起動する。クラウドコンソールからの停止は、OSのシャットダウン処理が規定時間（例：90秒）を超えると強制的に電源を切る。カーネル更新直後などでシャットダウン処理が長引くと、ファイルシステムが壊れるおそれがあるため。
+
+1. 再起動前の状態を記録する（1行で投入する）。
+
+   ```bash
+   echo "=== BEFORE REBOOT ==="; uname -n; date; who -b; uname -r; sudo grubby --default-kernel
+   ```
+
+2. OSを再起動する。
+
+   ```bash
+   sudo systemctl reboot
+   ```
+
+   SSH接続が切断される。端末ログを保存し、共通の事前・事後作業手順（Linux項番10-1〜14-1）に従って接続を終了する。
+3. 数分待ってから、共通の事前・事後作業手順（Linux項番1-1〜8-1）を再実施する。新規ログ取得を開始し、対象RHELへSSHで再接続する。
 
 **確認内容**
 
-- 対象VMの停止および起動が正常完了し、新規の端末ログ取得状態で対象RHELへ再接続できていること。
-- ※起動失敗・SSH接続不可時は再起動を繰り返さず依頼元担当者へエスカレーションすること。
+- 手順1で、`grubby --default-kernel`が項番2-11で導入した新カーネルを指していること。
+- 再起動後、新規の端末ログ取得状態で対象RHELへ再接続できていること。起動時刻は項番2-17の`who -b`で確認する。
+- ※一定時間（例：10分）経っても再接続できない場合は、コンソールからの停止・強制再起動をしないこと。シリアルコンソールや起動診断の画面で、シャットダウン・起動処理が進んでいるかを確認し、依頼元担当者へエスカレーションすること。
+- ※コンソールからの停止・起動は、OSが応答しない場合に限り、依頼元担当者の了承を得て最後の手段として実施する。
 
 ### 2-17 再起動後確認【サーバの再起動を実施した場合】
 
@@ -507,7 +524,7 @@ kernel-core-4.18.0-477.27.1.el8_8.x86_64
 以下コマンドを1行で投入する。
 
 ```bash
-echo "=== HOST/DATE ==="; uname -n; date; echo "=== NEEDS RESTARTING (SERVICE) ==="; sudo dnf needs-restarting -s; echo "=== FAILED SERVICES ==="; systemctl --failed --no-pager
+echo "=== HOST/DATE ==="; uname -n; date; echo "=== NEEDS RESTARTING (SERVICE) ==="; sudo dnf -q needs-restarting -s; echo "=== FAILED SERVICES ==="; systemctl --failed --no-pager
 ```
 
 **確認内容**

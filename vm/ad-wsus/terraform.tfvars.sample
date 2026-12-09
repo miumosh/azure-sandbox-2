@@ -1,0 +1,20 @@
+# terraform.tfvars.sample -> terraform.tfvars にコピーして使用する (terraform.tfvars は .gitignore 済み)
+subscription_id     = "00000000-0000-0000-0000-000000000000"
+allowed_source_cidr = "203.0.113.10/32" # curl -s -4 https://api.ipify.org
+
+# --- 以下は既定値。変えたいものだけコメントを外す ---
+# location            = "japaneast"
+# vnet_cidr           = "10.40.0.0/16"
+# domain_name         = "corp.sandbox.test"
+# domain_netbios_name = "CORP"
+# dc_os               = "2025"
+# wsus_os             = "2025"   # 2022 も可
+# yum_sku             = "10_2-gen2" # ミラーする RHEL と同じメジャーバージョン
+# mirror_disk_gb      = 128
+# rhel_members = {
+#   rhel88  = { sku = "88-gen2",   host_index = 20 }
+#   rhel102 = { sku = "10_2-gen2", host_index = 21 }
+# }
+# restrict_server_egress = true  # snet-servers の直接インターネットを拒否 (KMS のみ許可)
+# enable_bastion         = false # 全 VM に Public IP があるので通常は不要
+# bastion_sku            = "Basic" # Standard にすると az network bastion rdp/ssh が使える

@@ -127,6 +127,7 @@ terraform init && terraform apply
 | `vms.tf` | Windows 3 台 + RHEL (メンバ + yum01)、各 VM の Public IP、WSUS / ミラー用データディスク、管理者パスワード生成 |
 | `cost.md` | 概算コスト (1 時間 / 1 日 / 1 か月) |
 | `update-commands/yum.md` / `rhel.md` / `fix.md` | Yum 取得 (ミラー公開) 手順書 / RHEL パッチ適用手順書 / 元手順からの修正点と実機結果 |
+| `update-commands/versions.md` | マイナー版の固定・EUS・証明書の仕組み、10.3 混在の経緯、本番 (GCE) での注意点 |
 | `variables.tf` / `outputs.tf` / `providers.tf` | 変数・出力・プロバイダ |
 | `setup.sh` | Run Command で OS 構成を流し込むオーケストレーション |
 | `scripts/yum-proxy.sh` | Squid (WSUS 専用、許可リスト、キャッシュなし) |

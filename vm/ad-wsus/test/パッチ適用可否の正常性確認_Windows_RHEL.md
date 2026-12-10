@@ -52,14 +52,31 @@ $content = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Update Services\Server\Se
 $content
 Get-PSDrive $content.Substring(0, 1) | Select-Object Name, @{n='FreeGB'; e={[math]::Round($_.Free / 1GB, 1)}}
 
-# 対象クライアントの登録・最終報告日時（LastReportedStatusTime が新しいこと）
-Get-WsusComputer -NameIncludes '<対象ホスト名>' | Select-Object FullDomainName, IPAddress, LastSyncTime, LastReportedStatusTime
+# 全クライアントの登録・最終報告日時（対象サーバが全台あり、LastReportedStatusTime が新しいこと）
+# ※ RequestedTargetGroupName はクライアントが GPO で指定したグループ名（実際の所属は下の GetComputerTargetGroups か GUI で確認）
+Get-WsusComputer -All | Select-Object FullDomainName, IPAddress, LastReportedStatusTime, RequestedTargetGroupName | Sort-Object FullDomainName
 
 # 対象クライアントの所属グループ（承認を出すグループに入っていること）と、前回報告時点の更新状況
 $t = $w.GetComputerTargetByName('<対象ホストの FQDN>')
 $t.GetComputerTargetGroups() | Select-Object Name
 $t.GetUpdateInstallationSummary() | Select-Object NotInstalledCount, DownloadedCount, InstalledPendingRebootCount, FailedCount
 ```
+
+#### 補足：GUI（WSUS 管理コンソール）での確認
+
+全台の登録・最終報告日時・所属グループ・更新状況は、管理コンソールでもまとめて確認できる（見るだけで設定は変わらない）。
+
+1. WSUS サーバで「Windows Server Update Services」（管理コンソール）を開く
+2. 左ツリーで［コンピューター］→［すべてのコンピューター］を選ぶ
+3. 中央上の［状態］を「任意」にして［最新の情報に更新］（既定のままだと一部しか表示されない）
+4. 一覧で確認する
+   - 前回の状態レポート：新しい日時であること（PowerShell の LastReportedStatusTime に相当）
+   - インストール済み／該当なしの割合、IP アドレス、OS：対象サーバが全台そろっていること
+5. 所属グループ：［すべてのコンピューター］配下のグループを 1 つずつ選び、対象サーバが承認を出すグループに入っていること
+6. 更新状況：1 台を選ぶと、下の欄に更新の内訳（必要・失敗など）が表示される
+
+- 注意：コンピューターのドラッグ、右クリックの［メンバーシップの変更］［削除］は構成が変わるため行わない
+- 証跡は画面キャプチャで残す
 
 ### WSUS クライアントの疎通確認
 

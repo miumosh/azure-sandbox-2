@@ -1,5 +1,5 @@
 #!/bin/bash
-# yum01: ミラー同期の状況。同期が終わり、全リポジトリにメタデータがあれば READY
+# Yum サーバ (yum01 / yum02): ミラー同期の状況。同期が終わり、全リポジトリにメタデータがあれば READY
 set -uo pipefail
 MIRROR=/var/www/html/mirror
 state=$(systemctl is-active mirror-sync 2>/dev/null || true)

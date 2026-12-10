@@ -71,31 +71,66 @@ variable "wsus_os" {
 }
 
 variable "rhel_members" {
-  description = "RHEL メンバ (キー = VM 名 / ホスト名)。sku は RedHat:RHEL の SKU、host_index はサブネット内のホスト番号"
+  description = "RHEL メンバ (キー = VM 名 / ホスト名)。sku は RedHat:RHEL の SKU、host_index は snet-servers 内のホスト番号、yum は参照する Yum サーバ (yum_servers のキー、同じメジャーバージョンのもの)"
   type = map(object({
     sku        = string
     host_index = number
+    yum        = string
   }))
   default = {
-    rhel88  = { sku = "88-gen2", host_index = 20 }
-    rhel102 = { sku = "10_2-gen2", host_index = 21 }
+    rhel88  = { sku = "88-gen2", host_index = 20, yum = "yum02" }
+    rhel102 = { sku = "10_2-gen2", host_index = 21, yum = "yum01" }
+  }
+  validation {
+    condition     = alltrue([for k, v in var.rhel_members : contains(keys(var.yum_servers), v.yum)])
+    error_message = "rhel_members の yum は yum_servers のキーを指定する。"
   }
 }
 
-variable "yum_sku" {
-  description = "Yum (ミラー + Squid) サーバの RedHat:RHEL SKU。RHUI の証明書はメジャーバージョンごとなので、ミラーしたい RHEL と同じメジャーにする"
-  type        = string
-  default     = "10_2-gen2"
-}
-
-variable "mirror_disk_gb" {
-  description = "Yum サーバのミラー用データディスク (GB)。最新版のみなら 20GB 前後、手順書 (update-commands/yum.md) の全件取得は RELEASEVER=10.2 で BaseOS 53GB + AppStream 63GB + 公開中の世代が必要"
-  type        = number
-  default     = 256
+variable "yum_servers" {
+  description = <<-EOT
+    Yum (RHUI ミラー) サーバ (キー = VM 名 / ホスト名)。RHUI の証明書とリポジトリはメジャーバージョンごとなので、
+    ミラーしたい RHEL と同じメジャーにする。Squid (WSUS 用) は yum01 だけに入れる
+      sku            : RedHat:RHEL の SKU
+      host_index     : snet-proxy 内のホスト番号
+      mirror_disk_gb : ミラー用データディスク (GB)
+      mirror_repos   : ミラーする RHUI のリポジトリ ID
+      releasever     : reposync の releasever。マイナー版まで指定する (メジャー版だけだと最新マイナー版が混ざる)
+  EOT
+  type = map(object({
+    sku            = string
+    host_index     = number
+    mirror_disk_gb = number
+    mirror_repos   = list(string)
+    releasever     = string
+  }))
+  default = {
+    # 手順書 (update-commands/yum.md) の全件取得は RELEASEVER=10.2 で BaseOS 53GB + AppStream 63GB + 公開中の世代が必要
+    yum01 = {
+      sku            = "10_2-gen2"
+      host_index     = 4
+      mirror_disk_gb = 256
+      mirror_repos   = ["rhel-10-baseos-rhui-rpms", "rhel-10-appstream-rhui-rpms"]
+      releasever     = "10.2"
+    }
+    # 本番の Yum サーバと同じ RHEL 8.8。8.8 EUS は終了 (RHUI が 404) のため、setup.sh mirror が
+    # RHUI クライアントを非 EUS (rhui-azure-rhel8) に切り替え、非 EUS の 8.8 固定パスから取得する
+    yum02 = {
+      sku            = "88-gen2"
+      host_index     = 5
+      mirror_disk_gb = 128
+      mirror_repos   = ["rhel-8-for-x86_64-baseos-rhui-rpms", "rhel-8-for-x86_64-appstream-rhui-rpms"]
+      releasever     = "8.8"
+    }
+  }
+  validation {
+    condition     = contains(keys(var.yum_servers), "yum01")
+    error_message = "yum01 は Squid (WSUS 用プロキシ) を兼ねるため必須。"
+  }
 }
 
 variable "mirror_disk_type" {
-  description = "ミラー用データディスクの種類 (StandardSSD_LRS / Premium_LRS)。変更には VM の割り当て解除が必要。B1ms では VM 側のディスク帯域が上限になるため Premium にしても速くならない"
+  description = "Yum サーバのミラー用データディスクの種類 (StandardSSD_LRS / Premium_LRS)。変更には VM の割り当て解除が必要。B1ms では VM 側のディスク帯域が上限になるため Premium にしても速くならない"
   type        = string
   default     = "StandardSSD_LRS"
 }

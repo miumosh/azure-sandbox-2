@@ -52,14 +52,12 @@ locals {
       subnet_id = azurerm_subnet.servers.id
       ip        = cidrhost(local.subnet_servers, v.host_index)
     } },
-    {
-      yum01 = {
-        sku       = var.yum_sku
-        size      = var.vm_sizes.yum
-        subnet_id = azurerm_subnet.proxy.id
-        ip        = local.yum_ip
-      }
-    },
+    { for k, v in var.yum_servers : k => {
+      sku       = v.sku
+      size      = var.vm_sizes.yum
+      subnet_id = azurerm_subnet.proxy.id
+      ip        = cidrhost(local.subnet_proxy, v.host_index)
+    } },
   )
 }
 
@@ -152,23 +150,38 @@ resource "azurerm_virtual_machine_data_disk_attachment" "wsus_content" {
 
 # Yum サーバのミラー用データディスク (setup.sh で /var/www/html/mirror にマウント)
 resource "azurerm_managed_disk" "mirror" {
-  name                 = "disk-yum01-mirror"
+  for_each = var.yum_servers
+
+  name                 = "disk-${each.key}-mirror"
   location             = azurerm_resource_group.this.location
   resource_group_name  = azurerm_resource_group.this.name
   storage_account_type = var.mirror_disk_type
   create_option        = "Empty"
-  disk_size_gb         = var.mirror_disk_gb
+  disk_size_gb         = each.value.mirror_disk_gb
 }
 
 resource "azurerm_virtual_machine_data_disk_attachment" "mirror" {
-  managed_disk_id    = azurerm_managed_disk.mirror.id
-  virtual_machine_id = azurerm_linux_virtual_machine.linux["yum01"].id
+  for_each = var.yum_servers
+
+  managed_disk_id    = azurerm_managed_disk.mirror[each.key].id
+  virtual_machine_id = azurerm_linux_virtual_machine.linux[each.key].id
   lun                = 0
   caching            = "ReadOnly"
 }
 
+# yum01 だけだった頃の state をそのまま引き継ぐ (ディスクを作り直さない)
+moved {
+  from = azurerm_managed_disk.mirror
+  to   = azurerm_managed_disk.mirror["yum01"]
+}
+
+moved {
+  from = azurerm_virtual_machine_data_disk_attachment.mirror
+  to   = azurerm_virtual_machine_data_disk_attachment.mirror["yum01"]
+}
+
 # ----------------------------------------------------------------------------
-# RHEL (メンバ 8.8 / 10.2 + Yum サーバ)。すべて PAYG (RHUI 利用)
+# RHEL (メンバ 8.8 / 10.2 + Yum サーバ 10.2 / 8.8)。すべて PAYG (RHUI 利用)
 # ----------------------------------------------------------------------------
 resource "azurerm_network_interface" "linux" {
   for_each = local.linux_vms

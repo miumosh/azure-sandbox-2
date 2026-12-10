@@ -2,7 +2,7 @@
 # ============================================================================
 # Yum サーバ (yum01): Squid をフォワードプロキシとして構成する (WSUS 専用)
 #   - WSUS の Microsoft Update 同期だけを中継する。RHEL メンバは Squid を使わず
-#     yum01 のミラー (httpd) からパッケージを取る (scripts/yum-mirror.sh)
+#     Yum サーバ (yum01 / yum02) のミラー (httpd) からパッケージを取る (scripts/yum-mirror.sh)
 #   - 宛先はドメイン許可リスト方式。送信元は VNet のみ
 #   - キャッシュしない (cache deny all): 中継するだけ
 # Run Command (RunShellScript) で root 実行される。引数: $1=VNet CIDR  $2=待受ポート

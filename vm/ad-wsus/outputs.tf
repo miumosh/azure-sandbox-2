@@ -47,6 +47,14 @@ output "linux_vms" {
 }
 
 output "rhel_members" {
-  description = "RHEL メンバのホスト名一覧 (Yum サーバを除く)"
-  value       = keys(var.rhel_members)
+  description = "RHEL メンバ (Yum サーバを除く) => 参照する Yum サーバ"
+  value       = { for k, v in var.rhel_members : k => v.yum }
+}
+
+output "yum_servers" {
+  description = "Yum (ミラー) サーバ => { mirror_repos, releasever }"
+  value = { for k, v in var.yum_servers : k => {
+    mirror_repos = v.mirror_repos
+    releasever   = v.releasever
+  } }
 }

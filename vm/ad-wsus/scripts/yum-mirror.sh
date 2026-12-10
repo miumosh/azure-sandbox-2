@@ -1,21 +1,35 @@
 #!/bin/bash
 # ============================================================================
-# Yum サーバ (yum01): RHUI のリポジトリをミラーして httpd で配信する
+# Yum サーバ (yum01 / yum02): RHUI のリポジトリをミラーして httpd で配信する
+#   - EUS の RHUI クライアント (rhui-azure-rhelN-eus) が入っていて、ミラー対象が非 EUS のリポジトリなら
+#     非 EUS (rhui-azure-rhelN) に切り替える (RHEL 8.8 イメージは EUS だが 8.8 EUS は終了しており 404)。
+#     /etc/dnf/vars/releasever (例 8.8) は残すので、このサーバ自身も 8.8 固定のリポジトリを参照する
 #   - データディスク (LUN0) を /var/www/html/mirror にマウント
 #   - dnf reposync で RHUI から最新版のみ (--newest-only) + メタデータごと取得
-#     (yum01 自身の PAYG 証明書で RHUI にアクセスする。メンバは RHUI に触れない)
+#     (Yum サーバ自身の PAYG 証明書で RHUI にアクセスする。メンバは RHUI に触れない)
 #   - 同期は Run Command の時間制限 (90 分) を避けるため systemd-run で裏で回す
 #     状況は scripts/mirror-status.sh で見る。定期実行 (timer) は設定しない
 # 引数: $1=ミラーするリポジトリ ID (カンマ区切り)
-#       $2=releasever (既定 10.2)。'10' のようにメジャー版だけだと RHUI は最新マイナー版
+#       $2=releasever (例 10.2 / 8.8)。'10' のようにメジャー版だけだと RHUI は最新マイナー版
 #          (例: 10.3) を返すため、メンバのマイナー版を固定するならマイナー版まで指定する
 # ============================================================================
 set -euo pipefail
 REPOS="${1:?repo ids required}"
-RELEASEVER="${2:-10.2}"
+RELEASEVER="${2:?releasever required}"
 MIRROR=/var/www/html/mirror
 
 timedatectl set-timezone Asia/Tokyo
+
+# --- RHUI クライアント (EUS -> 非 EUS) ----------------------------------------
+major=$(. /etc/os-release; echo "${VERSION_ID%%.*}")
+eus_pkg=$(rpm -qa "rhui-azure-rhel${major}-eus" | head -n1)
+if [ -n "$eus_pkg" ] && ! grep -q -- '-eus-' <<<"$REPOS"; then
+  cfg=/root/rhui-microsoft-azure-rhel${major}.config
+  curl -fsS -o "$cfg" "https://rhelimage.blob.core.windows.net/repositories/rhui-microsoft-azure-rhel${major}.config"
+  dnf -y -q --disablerepo='*' remove "rhui-azure-rhel${major}-eus"
+  dnf -y -q --config "$cfg" install "rhui-azure-rhel${major}"
+  echo "rhui: $eus_pkg -> $(rpm -q "rhui-azure-rhel${major}")"
+fi
 
 # --- データディスク -----------------------------------------------------------
 if ! mountpoint -q "$MIRROR"; then
@@ -45,7 +59,7 @@ cat >/etc/httpd/conf.d/mirror.conf <<'EOF'
 # managed by ad-wsus/scripts/yum-mirror.sh
 <Directory "/var/www/html/mirror">
     Options +Indexes +FollowSymLinks
-    Require ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.1
+    Require ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.1 ::1
 </Directory>
 # 手順書 (update-commands/yum.md) 用の非公開作業領域。公開領域と同じファイルシステム上に置き mv で入れ替える
 <Directory "/var/www/html/mirror/.work">
@@ -69,7 +83,7 @@ cat >/usr/local/sbin/mirror-sync.sh <<'EOF'
 # managed by ad-wsus/scripts/yum-mirror.sh : RHUI -> /var/www/html/mirror/<repoid>
 set -uo pipefail
 MIRROR=/var/www/html/mirror
-RELEASEVER=$(cat /etc/mirror-releasever 2>/dev/null || echo 10.2)
+RELEASEVER=$(cat /etc/mirror-releasever)
 # 手順書 (update-commands/yum.md) で全件取得・公開した後に --newest-only --delete で同期すると旧版を消してしまう。
 # 手順書で公開した形跡 (.work/old に退避済みの世代) があれば止める。承知のうえで実行する場合は MIRROR_SYNC_FORCE=1
 if [ -n "$(ls -A "$MIRROR/.work/old" 2>/dev/null)" ] && [ "${MIRROR_SYNC_FORCE:-0}" != 1 ]; then

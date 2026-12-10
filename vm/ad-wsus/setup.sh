@@ -5,17 +5,22 @@
 #   ./setup.sh all        # 下の proxy -> mirror -> rhel -> dc -> join -> wsus -> clients を順に実行
 #   ./setup.sh <step>     # 個別に実行 / やり直し (各スクリプトは再実行しても壊れない)
 #
+# Yum サーバ (yum_servers) ごとのミラー対象 / releasever、RHEL メンバが参照する Yum サーバ (rhel_members.*.yum) は
+# terraform.tfvars で決める (terraform output から読む)
+#
 # steps:
 #   proxy    yum01   : Squid (WSUS 専用、許可リスト方式のフォワードプロキシ)
-#   mirror   yum01   : RHUI のミラー (reposync + httpd) を作成し同期完了まで待つ (初回 20〜60 分)
-#   rhel     RHEL    : dnf の参照先を yum01 のミラーに切り替え (RHUI は無効化)。停止中の VM は飛ばす
+#   mirror   Yum     : RHUI のミラー (reposync + httpd) を作成し同期完了まで待つ (初回 20〜60 分)
+#                      引数で対象を限定可 (例: ./setup.sh mirror yum02)
+#   rhel     RHEL    : dnf の参照先を各メンバの Yum サーバのミラーに切り替え (RHUI は無効化)。
+#                      停止中の VM は飛ばす。引数で対象を限定可
 #   dc       dc01    : AD DS フォレスト作成 -> 再起動待ち -> DNS フォワーダー + WSUS GPO
 #   join     wsus01 / win2201 : ドメイン参加 -> 再起動待ち
 #   wsus     wsus01  : WSUS 役割 (WID) + 初期設定 -> カテゴリ同期 -> 製品/分類設定 -> 本同期開始
 #   clients  Windows : GPO 反映 + WSUS への更新検索 (WSUS にクライアント登録される)
 #   --- 以下は all に含まない ---
-#   mirrorsync yum01 : ミラーを手動で再同期 (定期同期はしない)
-#   mirrorstatus yum01 : ミラー同期の状況
+#   mirrorsync Yum   : ミラーを手動で再同期 (定期同期はしない)。引数で対象を限定可
+#   mirrorstatus Yum : ミラー同期の状況。引数で対象を限定可
 #   status   wsus01  : 同期 / クライアント / 承認状況
 #   sync     wsus01  : 手動同期 (製品/分類の再設定込み)
 #   approve  wsus01  : クライアントが必要とする Security 更新を承認 (引数で分類変更可)
@@ -44,14 +49,17 @@ vm_of() { out ".windows_vms.value[\"$1\"].vm_name // .linux_vms.value[\"$1\"].vm
 ip_of() { out ".windows_vms.value[\"$1\"].ip // .linux_vms.value[\"$1\"].ip"; }
 
 DC_IP=$(ip_of dc01)
-YUM_IP=$(ip_of yum01)
+YUM_IP=$(ip_of yum01)   # Squid は yum01 だけ
 PROXY_URL="http://${YUM_IP}:${SQUID_PORT}"
 WSUS_URL="http://wsus01.${DOMAIN}:8530"
-MIRROR_URL="http://${YUM_IP}/mirror"
-# ミラーするリポジトリ (yum01 と同じメジャーバージョン = RHEL 10)
-MIRROR_REPOS="${MIRROR_REPOS:-rhel-10-baseos-rhui-rpms,rhel-10-appstream-rhui-rpms}"
-MIRROR_RELEASEVER="${MIRROR_RELEASEVER:-10.2}"   # メジャー版だけ (10) だと最新マイナー版が混ざる
-mapfile -t RHEL_HOSTS < <(out '.rhel_members.value[]')
+mapfile -t RHEL_HOSTS < <(out '.rhel_members.value | keys[]')
+mapfile -t YUM_HOSTS < <(out '.yum_servers.value | keys[]')
+
+# Yum サーバごとのミラー設定 / メンバが参照する Yum サーバ
+mirror_repos_of() { out ".yum_servers.value[\"$1\"].mirror_repos | join(\",\")"; }
+releasever_of() { out ".yum_servers.value[\"$1\"].releasever"; }
+mirror_url_of() { echo "http://$(ip_of "$1")/mirror"; }
+yum_of() { out ".rhel_members.value[\"$1\"]"; }
 WIN_MEMBERS=(wsus01 win2201)
 WIN_ALL=(dc01 wsus01 win2201)
 
@@ -100,29 +108,44 @@ step_proxy() {
   expect '^READY' yum01 yum-proxy.sh "$VNET_CIDR" "$SQUID_PORT"
 }
 
+# 引数で対象を限定 (既定は全 Yum サーバ)。同期は裏で走るので、全台で開始してからまとめて待つ
 step_mirror() {
-  log "yum01: mirror ($MIRROR_REPOS, releasever=$MIRROR_RELEASEVER) -> $MIRROR_URL"
-  expect '^READY' yum01 yum-mirror.sh "$MIRROR_REPOS" "$MIRROR_RELEASEVER"
-  step_mirrorwait
+  local h hosts=("$@")
+  ((${#hosts[@]})) || hosts=("${YUM_HOSTS[@]}")
+  for h in "${hosts[@]}"; do
+    log "$h: mirror ($(mirror_repos_of "$h"), releasever=$(releasever_of "$h")) -> $(mirror_url_of "$h")"
+    expect '^READY' "$h" yum-mirror.sh "$(mirror_repos_of "$h")" "$(releasever_of "$h")"
+  done
+  step_mirrorwait "${hosts[@]}"
 }
 
-step_mirrorsync() { step_mirror; }
+step_mirrorsync() { step_mirror "$@"; }
 
 step_mirrorwait() {
-  log "yum01: waiting for mirror sync (最大 90 分)"
-  WAIT_TRIES=180 wait_ready yum01 mirror-status.sh
-  run yum01 mirror-status.sh | grep -E '^  '
+  local h
+  for h in "$@"; do
+    log "$h: waiting for mirror sync (最大 90 分)"
+    WAIT_TRIES=180 wait_ready "$h" mirror-status.sh
+    run "$h" mirror-status.sh | grep -E '^  '
+  done
 }
 
-step_mirrorstatus() { log "yum01: mirror status"; run yum01 mirror-status.sh; }
+step_mirrorstatus() {
+  local h hosts=("$@")
+  ((${#hosts[@]})) || hosts=("${YUM_HOSTS[@]}")
+  for h in "${hosts[@]}"; do log "$h: mirror status"; run "$h" mirror-status.sh; done
+}
 
 step_rhel() {
-  local h
-  for h in "${RHEL_HOSTS[@]}"; do
+  local h y hosts=("$@")
+  ((${#hosts[@]})) || hosts=("${RHEL_HOSTS[@]}")
+  for h in "${hosts[@]}"; do
     if ! is_running "$h"; then log "$h: skipped (not running)"; continue; fi
-    log "$h: dnf -> mirror $MIRROR_URL"
+    y=$(yum_of "$h")
+    log "$h: dnf -> $y mirror $(mirror_url_of "$y")"
     # 1 台失敗しても他は続ける
-    expect '^READY' "$h" rhel-client.sh "$MIRROR_URL" "$MIRROR_REPOS" || echo "!! $h: dnf makecache failed (see above)" >&2
+    expect '^READY' "$h" rhel-client.sh "$(mirror_url_of "$y")" "$(mirror_repos_of "$y")" "$y" ||
+      echo "!! $h: dnf makecache failed (see above)" >&2
   done
 }
 

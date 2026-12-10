@@ -9,11 +9,15 @@ allowed_source_cidr = "203.0.113.10/32" # curl -s -4 https://api.ipify.org
 # domain_netbios_name = "CORP"
 # dc_os               = "2025"
 # wsus_os             = "2025"   # 2022 も可
-# yum_sku             = "10_2-gen2" # ミラーする RHEL と同じメジャーバージョン
-# mirror_disk_gb      = 128
-# rhel_members = {
-#   rhel88  = { sku = "88-gen2",   host_index = 20 }
-#   rhel102 = { sku = "10_2-gen2", host_index = 21 }
+# rhel_members = {   # yum = 参照する Yum サーバ (同じメジャーバージョン)
+#   rhel88  = { sku = "88-gen2",   host_index = 20, yum = "yum02" }
+#   rhel102 = { sku = "10_2-gen2", host_index = 21, yum = "yum01" }
+# }
+# yum_servers = {    # ミラーする RHEL と同じメジャーバージョンにする。yum01 は Squid も兼ねる (必須)
+#   yum01 = { sku = "10_2-gen2", host_index = 4, mirror_disk_gb = 256, releasever = "10.2",
+#             mirror_repos = ["rhel-10-baseos-rhui-rpms", "rhel-10-appstream-rhui-rpms"] }
+#   yum02 = { sku = "88-gen2",   host_index = 5, mirror_disk_gb = 128, releasever = "8.8",
+#             mirror_repos = ["rhel-8-for-x86_64-baseos-rhui-rpms", "rhel-8-for-x86_64-appstream-rhui-rpms"] }
 # }
 # restrict_server_egress = true  # snet-servers の直接インターネットを拒否 (KMS のみ許可)
 # enable_bastion         = false # 全 VM に Public IP があるので通常は不要

@@ -2,13 +2,13 @@ locals {
   name = "ad-wsus"
 
   subnet_servers = cidrsubnet(var.vnet_cidr, 8, 1)  # 10.40.1.0/24: DC / WSUS / Windows・RHEL メンバ
-  subnet_proxy   = cidrsubnet(var.vnet_cidr, 8, 2)  # 10.40.2.0/24: Yum (Squid) サーバ
+  subnet_proxy   = cidrsubnet(var.vnet_cidr, 8, 2)  # 10.40.2.0/24: Yum (ミラー / Squid) サーバ
   subnet_bastion = cidrsubnet(var.vnet_cidr, 10, 0) # 10.40.0.0/26: AzureBastionSubnet
 
   dc_ip   = cidrhost(local.subnet_servers, 4)
   wsus_ip = cidrhost(local.subnet_servers, 5)
   win_ip  = cidrhost(local.subnet_servers, 10)
-  yum_ip  = cidrhost(local.subnet_proxy, 4)
+  yum_ip  = cidrhost(local.subnet_proxy, var.yum_servers["yum01"].host_index) # Squid
 
   squid_port = 3128
 

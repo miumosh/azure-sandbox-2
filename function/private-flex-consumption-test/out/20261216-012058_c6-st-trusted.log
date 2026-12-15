@@ -1,0 +1,150 @@
+
+[1;36m== ビルド (BUILD_ID=c6-st-trusted)[0m
+Enable succeeded: 
+[stdout]
+-rw-r--r-- 1 root root 2285450 Dec 15 16:21 /opt/build/app.zip
+  6058765                     552 files
+BUILD_ID = "c6-st-trusted"  # ビルド時に deploy.sh が置換 (どの Zip が動いているかの確認用)
+
+[stderr]
+
+
+[1;36m== OneDeploy (az functionapp deployment source config-zip) from VM[0m
+Enable succeeded: 
+[stdout]
+exit_code=1 elapsed=366s
+--- stdout (tail)
+--- stderr (tail)
+-15T16:22:35.0168436Z", "id": "8b729815-8e24-4e66-af31-317bb35b7698", "message": "[Kudu-PackageZipStep] starting.", "type": 0}, {"log_time": "2026-12-15T16:22:35.1331645Z", "id": "8b729815-8e24-4e66-af31-317bb35b7698", "message": "[Kudu-PackageZipStep] completed.", "type": 0}, {"log_time": "2026-12-15T16:22:35.13501Z", "id": "8b729815-8e24-4e66-af31-317bb35b7698", "message": "[Kudu-UploadPackageStep] starting.", "type": 0}, {"log_time": "2026-12-15T16:22:35.2018322Z", "id": "8b729815-8e24-4e66-af31-317bb35b7698", "message": "[Kudu-UploadPackageStep] completed. Uploaded package to storage successfully.", "type": 0}, {"log_time": "2026-12-15T16:22:35.2200333Z", "id": "8b729815-8e24-4e66-af31-317bb35b7698", "message": "Pipeline completed for FDM deployment. FDM timeout monitoring was started during upload.", "type": 0}, {"log_time": "2026-12-15T16:22:38.7509078Z", "id": "8b729815-8e24-4e66-af31-317bb35b7698", "message": "Writing package to previous package name: 697dd213-47c9-4c35-ad46-854e18fc15cc.zip", "type": 0}, {"log_time": "2026-12-15T16:22:38.8280022Z", "id": "8b729815-8e24-4e66-af31-317bb35b7698", "message": "[Kudu-RemoveWorkersStep] starting.", "type": 0}, {"log_time": "2026-12-15T16:27:42.8489237Z", "id": "8b729815-8e24-4e66-af31-317bb35b7698", "message": "FDM fallback failed for deployment 8b729815-8e24-4e66-af31-317bb35b7698: Deployment was successful with Error: The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.", "type": 2}]
+
+[stderr]
+
+
+[1;36m== 3 分待機 (再起動 / トリガー同期待ち)[0m
+
+[1;36m== パターン: func-private_nsg-strict_st-trusted_services[0m
+
+{
+  "default": "Allow",
+  "rules": [
+    {
+      "action": "Allow",
+      "ip": "Any",
+      "name": "Allow all",
+      "subnet": null,
+      "tag": null
+    }
+  ]
+}
+
+[1;36m== 関数一覧 (ARM 経由。デプロイ後に fetch / ping が出れば同期済み)[0m
+func-pfc-fb17j4/fetch
+func-pfc-fb17j4/ping
+
+[1;36m== デプロイ状態 (デプロイセンターが表示する元データ)[0m
+[]
+
+[1;36m== 関数ログ (FunctionAppLogs 直近 30 分の Warning 以上 + fetch の結果)[0m
+Category                                                                               FunctionName    Level    Message                                                                                                                                                                                                   TableName      TimeGenerated
+-------------------------------------------------------------------------------------  --------------  -------  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------  -------------  --------------------
+Azure.Core                                                                                             Warning  Error response [c4d222bd-d0e3-4957-8046-a233ec047c05] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:57Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [4453c185-3b25-4921-88b9-e347c6f9342a] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:55Z
+                                                                                                                T
+Microsoft.Azure.WebJobs.Script.Diagnostics.HealthChecks.TelemetryHealthCheckPublisher                  Warning  [Tag=] Process reporting unhealthy: Unhealthy. Health check entries are {"azure.functions.web_host.lifecycle":{"status":"Healthy","description":null},"azure.functions.script_host.lifecycle":{"status":  PrimaryResult  2026-12-15T16:24:54Z
+Azure.Core                                                                                             Warning  Error response [400db754-4add-4108-b9cd-9b0d0a800177] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:54Z
+                                                                                                                S
+Azure.Core                                                                                             Warning  Error response [a0e3873c-10e0-483c-9030-d4ebdf978a2c] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:52Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [ab27b090-608b-4713-bb05-76d297e5fdac] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:51Z
+                                                                                                                T
+Host.Startup                                                                                           Error    The listener for function Functions.fetch was unable to start.                                                                                                                                            PrimaryResult  2026-12-15T16:24:51Z
+Azure.Core                                                                                             Warning  Error response [7ac0e765-d782-44e0-b5e1-24df2a365937] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:50Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [26ac5664-3fb5-4ab2-a29e-56748d58de28] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:47Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [9383398b-21aa-4742-bbf2-1807971323e9] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:45Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [3d4d13ca-ad31-4c8a-8b31-73a56006dd94] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:42Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [8905172d-8ad7-4843-a2c3-f2aa45351a64] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:40Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [f509eac4-2da7-4d72-a52b-255f318c7823] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:37Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [a3aca1c0-8399-453f-b361-4a787aec3053] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:35Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [cf6d2c58-0977-451c-adb9-86cba13b5ddb] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:32Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [683248f9-74b1-42b1-937b-852fee697d95] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:31Z
+                                                                                                                S
+Microsoft.Azure.WebJobs.Script.Diagnostics.HealthChecks.TelemetryHealthCheckPublisher                  Warning  [Tag=] Process reporting unhealthy: Unhealthy. Health check entries are {"azure.functions.web_host.lifecycle":{"status":"Healthy","description":null},"azure.functions.script_host.lifecycle":{"status":  PrimaryResult  2026-12-15T16:24:31Z
+Azure.Core                                                                                             Warning  Error response [1f344cf2-f7ef-4f99-b730-126093498c7b] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:30Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [d71e019b-9e14-4f0a-87df-3652eaba06ce] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:27Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [1d38928c-af1e-4521-853d-e2638563fed3] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:25Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [4929da5e-63b5-4f8c-a77f-58f82039ee1b] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:24Z
+                                                                                                                S
+Microsoft.Azure.WebJobs.Script.Diagnostics.HealthChecks.TelemetryHealthCheckPublisher                  Warning  [Tag=] Process reporting unhealthy: Unhealthy. Health check entries are {"azure.functions.web_host.lifecycle":{"status":"Healthy","description":null},"azure.functions.script_host.lifecycle":{"status":  PrimaryResult  2026-12-15T16:24:24Z
+Azure.Core                                                                                             Warning  Error response [8034f4b3-5b5f-4f14-82db-0b2edc8ac7d2] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:22Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [c27a084b-23c5-467c-be56-9b5c3d9db908] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:20Z
+                                                                                                                T
+Host.Startup                                                                                           Error    The listener for function Functions.fetch was unable to start.                                                                                                                                            PrimaryResult  2026-12-15T16:24:18Z
+Azure.Core                                                                                             Warning  Error response [b426958a-8ebc-4ff1-87be-03d54efcc599] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:18Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [f4f426d9-0527-417b-9106-2872fdf64be4] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:17Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [548d1ac5-3f35-4e71-9a10-8bde53ae49d7] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:15Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [d97bfa65-aed6-41c7-a956-dd2630309440] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:12Z
+                                                                                                                T
+Azure.Core                                                                                             Warning  Error response [be03fef0-dc97-4257-a1ba-69f37d9f8e39] 403 Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature. (00.0s)     PrimaryResult  2026-12-15T16:24:10Z
+                                                                                                                T
+
+[1;36m== VM からの疎通 (host=func-pfc-fb17j4.azurewebsites.net scm=)[0m
+Enable succeeded: 
+[stdout]
+--- 名前解決 (10.50.2.x = PE ならOK)
+func-pfc-fb17j4.azurewebsites.net                            10.50.2.4
+stpfcfb17j4.blob.core.windows.net                            10.50.2.5
+stpfcfb17j4.queue.core.windows.net                           10.50.2.6
+--- GET /api/ping
+{"ok": true, "build_id": "c6-st-trusted", "requests": "2.34.2"}
+http=200 time=1.926621s
+--- output コンテナー (新しい順 5 件)
+Name                       Modified
+-------------------------  -------------------------
+2026-12-15T15-35-01Z.json  2026-12-15T15:35:02+00:00
+2026-12-15T15-40-01Z.json  2026-12-15T15:40:02+00:00
+2026-12-15T15-45-01Z.json  2026-12-15T15:45:01+00:00
+2026-12-15T15-50-01Z.json  2026-12-15T15:50:02+00:00
+2026-12-15T15-55-01Z.json  2026-12-15T15:55:02+00:00
+{"fetched_at": "2026-12-15T15:55:00.013777+00:00", "build_id": "c3-nsg-allow-func-out", "url": "https://api.open-meteo.com/v1/forecast?latitude=35.68&longitude=139.76&current=temperature_2m,wind_speed_10m", "status": 200, "data": {"latitude": 35.7, "longitude": 139.75, "generationtime_ms": 0.05364418029785156, "utc_offset_seconds": 0, "timezone": "GMT", "timezone_abbreviation": "GMT", "elevation": 12.0, "current_units": {"time": "iso8601", "interval": "seconds", "temperature_2m": "°C", "wind_speed_10m": "km/h"}, "current": {"time": "2026-12-15T15:45", "interval": 900, "temperature_2m": 5.1, "
+--- app-package コンテナー
+Name                                                                                                                                       Size     Modified
+-----------------------------------------------------------------------------------------------------------------------------------------  -------  -------------------------
+3d2ec750-3846-4314-b879-9667b01191e9.zip                                                                                                   2265945  2026-12-15T16:10:50+00:00
+59de5d23-0bca-42cc-b4bb-5e1e0edff8c6.zip                                                                                                   2265891  2026-12-15T15:16:13+00:00
+697dd213-47c9-4c35-ad46-854e18fc15cc.zip                                                                                                   2265702  2026-12-15T16:22:38+00:00
+8b729815-8e24-4e66-af31-317bb35b7698.zip                                                                                                   2265702  2026-12-15T16:22:35+00:00
+DeploymentTemporaryFiles/9efae809aff3cadc64da6a8d1de026190ee7b57c5c40ee2d0dbde12606b248cf/3d2ec750-3846-4314-b879-9667b01191e9_source.zip  2285652  2026-12-15T16:10:50+00:00
+DeploymentTemporaryFiles/9efae809aff3cadc64da6a8d1de026190ee7b57c5c40ee2d0dbde12606b248cf/8b729815-8e24-4e66-af31-317bb35b7698_source.zip  2285450  2026-12-15T16:22:34+00:00
+DeploymentTemporaryFiles/9efae809aff3cadc64da6a8d1de026190ee7b57c5c40ee2d0dbde12606b248cf/StorageAccessCheck.txt                           20       2026-12-15T16:22:34+00:00
+DeploymentTemporaryFiles/9efae809aff3cadc64da6a8d1de026190ee7b57c5c40ee2d0dbde12606b248cf/a4037edc-3344-4d39-b6f2-5d9ab81ca6e7_source.zip  2285405  2026-12-15T15:58:35+00:00
+a4037edc-3344-4d39-b6f2-5d9ab81ca6e7.zip                                                                                                   2265676  2026-12-15T15:58:36+00:00
+d8ae978c-ccd6-4fe0-a78e-8a11d486626d.zip                                                                                                   2265940  2026-12-15T15:37:17+00:00
+e169dad5-5aff-4072-96fc-eeb987d11fd4.zip                                                                                                   2265940  2026-12-15T15:38:37+00:00
+kudu-state-9efae809aff3cadc64da6a8d1de026190ee7b57c5c40ee2d0dbde12606b248cf.json                                                           21058    2026-12-15T16:27:42+00:00
+released-package.zip                                                                                                                       2265891  2026-12-15T15:16:18+00:00
+
+[stderr]
+Alive[################################################################]  100.0000%Finished[#############################################################]  100.0000%
+
+
+[1;36m== Firewall 拒否ログ (直近 30 分)[0m
+DestinationPort    Protocol    SourceIp    TableName      Target                        Hits    LastSeen
+-----------------  ----------  ----------  -------------  ----------------------------  ------  ---------------------------
+443                HTTPS       10.50.3.4   PrimaryResult  dc.services.visualstudio.com  15      2026-12-15T16:27:44.614981Z
+443                HTTPS       10.50.3.4   PrimaryResult  cdn.fwupd.org                 1       2026-12-15T16:14:55.487143Z

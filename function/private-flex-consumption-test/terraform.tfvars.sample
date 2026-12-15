@@ -1,0 +1,17 @@
+# terraform.tfvars.sample -> terraform.tfvars にコピーして使用する (terraform.tfvars は .gitignore 済み)
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- 検証パターン (README の「検証マトリクス」参照) ---
+function_inbound = "private"  # private / allow_outbound_subnet / allow_service_tag
+pe_nsg           = "off"      # off / strict / strict_allow_func_outbound
+storage_inbound  = "private"  # private / trusted_services
+# function_allowed_service_tags = ["AzureCloud"]  # allow_service_tag のとき
+
+# --- 以下は既定値。変えたいものだけコメントを外す ---
+# location       = "japaneast"
+# vnet_cidr      = "10.50.0.0/16"
+# python_version = "3.12"          # ビルド VM (Ubuntu 24.04) の Python と揃える
+# api_url        = "https://api.open-meteo.com/v1/forecast?latitude=35.68&longitude=139.76&current=temperature_2m,wind_speed_10m"
+# api_fqdns      = ["api.open-meteo.com"]
+# fetch_schedule = "0 */5 * * * *"
+# vm_size        = "Standard_B2s"

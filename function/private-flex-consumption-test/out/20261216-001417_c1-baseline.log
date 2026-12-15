@@ -1,0 +1,91 @@
+
+[1;36m== ビルド (BUILD_ID=c1-baseline)[0m
+Enable succeeded: 
+[stdout]
+-rw-r--r-- 1 root root 2285596 Dec 15 15:14 /opt/build/app.zip
+  6058763                     552 files
+BUILD_ID = "c1-baseline"  # ビルド時に deploy.sh が置換 (どの Zip が動いているかの確認用)
+
+[stderr]
+
+
+[1;36m== OneDeploy (az functionapp deployment source config-zip) from VM[0m
+Enable succeeded: 
+[stdout]
+exit_code=3 elapsed=208s
+--- stdout (tail)
+--- stderr (tail)
+WARNING: Getting scm site credentials for zip deployment
+WARNING: Starting zip deployment. This operation can take a while to complete ...
+WARNING: Deployment endpoint responded with status code 202 for deployment id "59de5d23-0bca-42cc-b4bb-5e1e0edff8c6"
+WARNING: Waiting for sync triggers...
+WARNING: Checking the health of the function app
+ERROR: Failed to fetch host key to check for function app status
+
+[stderr]
+
+
+[1;36m== 3 分待機 (再起動 / トリガー同期待ち)[0m
+
+[1;36m== パターン: func-private_nsg-off_st-private[0m
+
+{
+  "default": "Allow",
+  "rules": [
+    {
+      "action": "Allow",
+      "ip": "Any",
+      "name": "Allow all",
+      "subnet": null,
+      "tag": null
+    }
+  ]
+}
+
+[1;36m== 関数一覧 (ARM 経由。デプロイ後に fetch / ping が出れば同期済み)[0m
+func-pfc-fb17j4/fetch
+func-pfc-fb17j4/ping
+
+[1;36m== デプロイ状態 (デプロイセンターが表示する元データ)[0m
+[]
+
+[1;36m== 関数ログ (FunctionAppLogs 直近 30 分の Warning 以上 + fetch の結果)[0m
+
+
+[1;36m== VM からの疎通 (host=func-pfc-fb17j4.azurewebsites.net scm=)[0m
+Enable succeeded: 
+[stdout]
+--- 名前解決 (10.50.2.x = PE ならOK)
+func-pfc-fb17j4.azurewebsites.net                            10.50.2.4
+stpfcfb17j4.blob.core.windows.net                            10.50.2.5
+stpfcfb17j4.queue.core.windows.net                           10.50.2.6
+--- GET /api/ping
+Function host is not running.
+http=503 time=3.470583s
+--- output コンテナー (新しい順 5 件)
+
+--- app-package コンテナー
+Name                                                                              Size     Modified
+--------------------------------------------------------------------------------  -------  -------------------------
+59de5d23-0bca-42cc-b4bb-5e1e0edff8c6.zip                                          2265891  2026-12-15T15:16:13+00:00
+kudu-state-9efae809aff3cadc64da6a8d1de026190ee7b57c5c40ee2d0dbde12606b248cf.json  3298     2026-12-15T15:17:32+00:00
+released-package.zip                                                              2265891  2026-12-15T15:16:18+00:00
+
+[stderr]
+
+
+[1;36m== Firewall 拒否ログ (直近 30 分)[0m
+ERROR: (BadArgumentError) The request had some invalid properties
+Code: BadArgumentError
+Message: The request had some invalid properties
+Inner error: {
+    "code": "SyntaxError",
+    "message": "A recognition error occurred in the query.",
+    "innererror": {
+        "code": "SYN0002",
+        "message": "Query could not be parsed at 'last' on line [4,32]",
+        "line": 4,
+        "pos": 32,
+        "token": "last"
+    }
+}

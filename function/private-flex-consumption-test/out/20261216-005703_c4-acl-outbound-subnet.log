@@ -31,7 +31,7 @@ exit_code=1 elapsed=374s
       "action": "Allow",
       "ip": null,
       "name": "allow-func-outbound-subnet",
-      "subnet": "/subscriptions/b73908f0-ce43-4dcb-88b6-11e403887b4e/resourceGroups/rg-pfc/providers/Microsoft.Network/virtualNetworks/vnet-pfc/subnets/snet-func-out",
+      "subnet": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-pfc/providers/Microsoft.Network/virtualNetworks/vnet-pfc/subnets/snet-func-out",
       "tag": "Default"
     },
     {
